@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<h2 class="mb-4">Dashboard</h2>
+
+<div class="row">
+
+    <div class="col-md-4">
+        <div class="card shadow p-4">
+            <h4>Total Orders</h4>
+            <h1>{{ total_orders }}</h1>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card shadow p-4">
+            <h4>Active Orders</h4>
+            <h1>{{ active_orders }}</h1>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card shadow p-4">
+            <h4>Revenue</h4>
+            <h1>KES {{ revenue }}</h1>
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}

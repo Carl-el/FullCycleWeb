@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<h2 class="mb-4">Active Orders</h2>
+
+<form method="GET" class="mb-3">
+
+    <input
+        type="text"
+        name="search"
+        class="form-control"
+        placeholder="Search by ID or Phone"
+    >
+
+</form>
+
+<table class="table table-bordered table-hover">
+
+    <thead class="table-dark">
+
+        <tr>
+
+            <th>ID</th>
+            <th>Name</th>
+            <th>Phone</th>
+            <th>Package</th>
+            <th>Price</th>
+            <th>Status</th>
+            <th>Created</th>
+            <th>Due</th>
+            <th>Actions</th>
+
+        </tr>
+
+    </thead>
+
+    <tbody>
+
+    {% for order in orders %}
+
+        <tr>
+
+            <td>{{ order[0] }}</td>
+            <td>{{ order[1] }}</td>
+            <td>{{ order[2] }}</td>
+            <td>{{ order[5] }}</td>
+            <td>KES {{ order[7] }}</td>
+            <td>{{ order[10] }}</td>
+            <td>{{ order[11] }}</td>
+            <td>{{ order[12] }}</td>
+
+            <td>
+
+                <a
+                    href="/ready/{{ order[0] }}"
+                    class="btn btn-success btn-sm mb-2"
+                >
+                    Ready
+                </a>
+
+                <form
+                    method="POST"
+                    action="/paid/{{ order[0] }}"
+                >
+
+                    <select
+                        name="payment_method"
+                        class="form-select mb-2"
+                    >
+                        <option>Mpesa</option>
+                        <option>Cash</option>
+                        <option>Card</option>
+                        <option>Bank</option>
+                        <option>AirtelMoney</option>
+                    </select>
+
+                    <button class="btn btn-primary btn-sm">
+                        Mark Paid
+                    </button>
+
+                </form>
+
+            </td>
+
+        </tr>
+
+    {% endfor %}
+
+    </tbody>
+
+</table>
+
+{% endblock %}
