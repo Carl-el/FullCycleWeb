@@ -1,43 +1,45 @@
-{% extends 'base.html' %}
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Payments</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
 
-{% block content %}
+<body>
 
-<h2>Payments</h2>
+<div class="container">
 
-<table class="table table-bordered table-hover">
+<h1>Paid Orders</h1>
 
-    <thead class="table-dark">
+<a href="/">Back Home</a>
 
-        <tr>
-            <th>ID</th>
-            <th>Name</th>
-            <th>Phone</th>
-            <th>Price</th>
-            <th>Method</th>
-            <th>Date</th>
-        </tr>
+<table>
 
-    </thead>
+<tr>
+<th>ID</th>
+<th>Name</th>
+<th>Phone</th>
+<th>Price</th>
+<th>Method</th>
+<th>Date</th>
+</tr>
 
-    <tbody>
+{% for order in orders %}
 
-    {% for payment in payments %}
+<tr>
+<td>{{ order[0] }}</td>
+<td>{{ order[1] }}</td>
+<td>{{ order[2] }}</td>
+<td>KES {{ order[9] }}</td>
+<td>{{ order[11] }}</td>
+<td>{{ order[13] }}</td>
+</tr>
 
-        <tr>
-
-            <td>{{ payment[0] }}</td>
-            <td>{{ payment[1] }}</td>
-            <td>{{ payment[2] }}</td>
-            <td>KES {{ payment[3] }}</td>
-            <td>{{ payment[4] }}</td>
-            <td>{{ payment[5] }}</td>
-
-        </tr>
-
-    {% endfor %}
-
-    </tbody>
+{% endfor %}
 
 </table>
 
-{% endblock %}
+</div>
+
+</body>
+</html>

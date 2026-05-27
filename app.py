@@ -6,7 +6,7 @@ from datetime import datetime
 app = Flask(__name__)
 
 # ======================================================
-# PRICING
+# PACKAGE PRICING
 # ======================================================
 
 STANDARD_RATE = 130
@@ -19,10 +19,22 @@ SPECIAL_MAX = 2800
 IRONING_PRICE = 100
 
 # ======================================================
+# COMFORTER PRICING
+# ======================================================
+
+COMFORTER_6X6 = 800
+COMFORTER_5X6 = 800
+COMFORTER_4X5 = 700
+
+# ======================================================
 # DATABASE
 # ======================================================
 
-conn = sqlite3.connect("laundromat.db", check_same_thread=False)
+conn = sqlite3.connect(
+    "laundromat.db",
+    check_same_thread=False
+)
+
 cursor = conn.cursor()
 
 cursor.execute("""
@@ -30,6 +42,8 @@ CREATE TABLE IF NOT EXISTS orders (
     id TEXT PRIMARY KEY,
     customer_name TEXT,
     phone TEXT,
+    laundry_type TEXT,
+    comforter_size TEXT,
     weight REAL,
     items INTEGER,
     package TEXT,
@@ -53,31 +67,53 @@ def generate_id():
     return str(uuid.uuid4())[:8]
 
 
-def calculate_price(weight, package, ironing):
+def calculate_price(
+    weight,
+    package,
+    ironing,
+    laundry_type,
+    comforter_size
+):
 
-    if package == "Standard Package":
-        price = weight * STANDARD_RATE
+    if laundry_type == "Comforter":
 
-    elif package == "Premium Package":
-        price = weight * PREMIUM_RATE
+        if comforter_size == "6x6":
+            price = COMFORTER_6X6
 
-    elif package == "Express Package":
-        price = weight * EXPRESS_RATE
+        elif comforter_size == "5x6":
+            price = COMFORTER_5X6
 
-    elif package == "Special Client / Home Bundle":
-
-        if weight <= 10:
-            price = SPECIAL_MIN
-
-        elif weight >= 20:
-            price = SPECIAL_MAX
+        elif comforter_size == "4x5":
+            price = COMFORTER_4X5
 
         else:
-            extra = (weight - 10) * 140
-            price = SPECIAL_MIN + extra
+            price = 0
 
     else:
-        price = 0
+
+        if package == "Standard Package":
+            price = weight * STANDARD_RATE
+
+        elif package == "Premium Package":
+            price = weight * PREMIUM_RATE
+
+        elif package == "Express Package":
+            price = weight * EXPRESS_RATE
+
+        elif package == "Special Client / Home Bundle":
+
+            if weight <= 10:
+                price = SPECIAL_MIN
+
+            elif weight >= 20:
+                price = SPECIAL_MAX
+
+            else:
+                extra = (weight - 10) * 140
+                price = SPECIAL_MIN + extra
+
+        else:
+            price = 0
 
     if ironing == "Yes":
         price += IRONING_PRICE
@@ -85,13 +121,167 @@ def calculate_price(weight, package, ironing):
     return round(price, 2)
 
 # ======================================================
-# DASHBOARD
+# HOME
 # ======================================================
 
 @app.route("/")
+def index():
+
+    cursor.execute("""
+    SELECT *
+    FROM orders
+    WHERE payment_status='🔴 Unpaid'
+    ORDER BY created_at DESC
+    """)
+
+    orders = cursor.fetchall()
+
+    return render_template(
+        "index.html",
+        orders=orders
+    )
+
+# ======================================================
+# ADD ORDER
+# ======================================================
+
+@app.route("/add", methods=["POST"])
+def add_order():
+
+    name = request.form["customer_name"]
+    phone = request.form["phone"]
+
+    laundry_type = request.form["laundry_type"]
+    comforter_size = request.form["comforter_size"]
+
+    package = request.form["package"]
+    ironing = request.form["ironing"]
+
+    items = int(request.form["items"])
+
+    due_date = request.form["due_date"]
+    due_clock = request.form["due_time"]
+
+    if laundry_type == "Comforter":
+        weight = 0
+    else:
+        weight = float(request.form["weight"])
+
+    due_time = f"{due_date} {due_clock}"
+
+    price = calculate_price(
+        weight,
+        package,
+        ironing,
+        laundry_type,
+        comforter_size
+    )
+
+    order_id = generate_id()
+
+    created_at = datetime.now().strftime(
+        "%Y-%m-%d %H:%M"
+    )
+
+    cursor.execute("""
+    INSERT INTO orders VALUES (
+        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+    )
+    """, (
+        order_id,
+        name,
+        phone,
+        laundry_type,
+        comforter_size,
+        weight,
+        items,
+        package,
+        ironing,
+        price,
+        "🔴 Unpaid",
+        "",
+        "🟡 Unprocessed",
+        created_at,
+        due_time
+    ))
+
+    conn.commit()
+
+    return redirect("/")
+
+# ======================================================
+# READY
+# ======================================================
+
+@app.route("/ready/<order_id>")
+def mark_ready(order_id):
+
+    cursor.execute("""
+    UPDATE orders
+    SET order_status='🟢 Ready'
+    WHERE id=?
+    """, (order_id,))
+
+    conn.commit()
+
+    return redirect("/")
+
+# ======================================================
+# PAID
+# ======================================================
+
+@app.route("/paid/<order_id>", methods=["POST"])
+def mark_paid(order_id):
+
+    payment_method = request.form["payment_method"]
+
+    cursor.execute("""
+    UPDATE orders
+    SET payment_status='🟢 Paid',
+        payment_method=?
+    WHERE id=?
+    """, (
+        payment_method,
+        order_id
+    ))
+
+    conn.commit()
+
+    return redirect("/")
+
+# ======================================================
+# PAYMENTS
+# ======================================================
+
+@app.route("/payments")
+def payments():
+
+    cursor.execute("""
+    SELECT *
+    FROM orders
+    WHERE payment_status='🟢 Paid'
+    ORDER BY created_at DESC
+    """)
+
+    orders = cursor.fetchall()
+
+    return render_template(
+        "payments.html",
+        orders=orders
+    )
+
+# ======================================================
+# DASHBOARD
+# ======================================================
+
+@app.route("/dashboard")
 def dashboard():
 
-    cursor.execute("SELECT COUNT(*) FROM orders")
+    cursor.execute("""
+    SELECT COUNT(*)
+    FROM orders
+    """)
+
     total_orders = cursor.fetchone()[0]
 
     cursor.execute("""
@@ -121,163 +311,7 @@ def dashboard():
     )
 
 # ======================================================
-# NEW ORDER
-# ======================================================
-
-@app.route("/new", methods=["GET", "POST"])
-def new_order():
-
-    if request.method == "POST":
-
-        customer_name = request.form["customer_name"]
-        phone = request.form["phone"]
-
-        weight = float(request.form["weight"])
-        items = int(request.form["items"])
-
-        package = request.form["package"]
-        ironing = request.form["ironing"]
-
-        due_date = request.form["due_date"]
-        due_clock = request.form["due_time"]
-
-        due_time = f"{due_date} {due_clock}"
-
-        price = calculate_price(
-            weight,
-            package,
-            ironing
-        )
-
-        order_id = generate_id()
-
-        created_at = datetime.now().strftime(
-            "%Y-%m-%d %H:%M"
-        )
-
-        cursor.execute("""
-        INSERT INTO orders VALUES (
-            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-        )
-        """, (
-            order_id,
-            customer_name,
-            phone,
-            weight,
-            items,
-            package,
-            ironing,
-            price,
-            "🔴 Unpaid",
-            "",
-            "🟡 Unprocessed",
-            created_at,
-            due_time
-        ))
-
-        conn.commit()
-
-        return redirect("/orders")
-
-    return render_template("new_order.html")
-
-# ======================================================
-# ACTIVE ORDERS
-# ======================================================
-
-@app.route("/orders")
-def orders():
-
-    search = request.args.get("search", "")
-
-    cursor.execute("""
-    SELECT *
-    FROM orders
-    WHERE payment_status='🔴 Unpaid'
-    AND (
-        id LIKE ?
-        OR phone LIKE ?
-    )
-    """, (
-        f"%{search}%",
-        f"%{search}%"
-    ))
-
-    rows = cursor.fetchall()
-
-    return render_template(
-        "orders.html",
-        orders=rows
-    )
-
-# ======================================================
-# MARK READY
-# ======================================================
-
-@app.route("/ready/<order_id>")
-def ready(order_id):
-
-    cursor.execute("""
-    UPDATE orders
-    SET order_status='🟢 Ready'
-    WHERE id=?
-    """, (order_id,))
-
-    conn.commit()
-
-    return redirect("/orders")
-
-# ======================================================
-# MARK PAID
-# ======================================================
-
-@app.route("/paid/<order_id>", methods=["POST"])
-def paid(order_id):
-
-    payment_method = request.form["payment_method"]
-
-    cursor.execute("""
-    UPDATE orders
-    SET payment_status='🟢 Paid',
-        payment_method=?
-    WHERE id=?
-    """, (
-        payment_method,
-        order_id
-    ))
-
-    conn.commit()
-
-    return redirect("/orders")
-
-# ======================================================
-# PAYMENTS
-# ======================================================
-
-@app.route("/payments")
-def payments():
-
-    cursor.execute("""
-    SELECT
-        id,
-        customer_name,
-        phone,
-        price,
-        payment_method,
-        created_at
-    FROM orders
-    WHERE payment_status='🟢 Paid'
-    """)
-
-    rows = cursor.fetchall()
-
-    return render_template(
-        "payments.html",
-        payments=rows
-    )
-
-# ======================================================
-# RUN APP
+# RUN
 # ======================================================
 
 if __name__ == "__main__":
