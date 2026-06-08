@@ -9,9 +9,9 @@ app = Flask(__name__)
 # PACKAGE PRICING
 # ======================================================
 
-STANDARD_RATE = 130
-PREMIUM_RATE = 180
-EXPRESS_RATE = 220
+STANDARD_RATE = 88
+PREMIUM_RATE = 130
+EXPRESS_RATE = 180
 
 SPECIAL_MIN = 1400
 SPECIAL_MAX = 2800
